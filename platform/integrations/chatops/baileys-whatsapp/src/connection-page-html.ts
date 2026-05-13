@@ -40,13 +40,13 @@ export function renderConnectedHtml(): string {
     </form>
   </div>
 </body>
-</html>`
+</html>`;
 }
 
 export function renderQrPageHtml(qrDataUrl: string | null): string {
   const qrContent = qrDataUrl
     ? `<img src="${qrDataUrl}" alt="QR Code" style="max-width:300px;width:100%">`
-    : '<p style="color:#666">Starting...</p>'
+    : '<p style="color:#666">Starting...</p>';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -73,5 +73,5 @@ export function renderQrPageHtml(qrDataUrl: string | null): string {
     <div id="qr">${qrContent}</div>
   </div>
 </body>
-</html>`
+</html>`;
 }

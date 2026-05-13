@@ -45,6 +45,28 @@ const testCatalogWithConnectionPage = [
   },
 ] satisfies readonly BundledGenericAdapterCatalogEntry[];
 
+const workspaceRootPath = "/workspace/platform";
+const prebuiltAdaptersRootPath = "/prebuilt/adapters";
+const whatsappPackagePath = path.resolve(
+  workspaceRootPath,
+  testCatalog[0].launch.packageRelativePath,
+);
+const prebuiltWhatsappPackagePath = path.resolve(
+  prebuiltAdaptersRootPath,
+  testCatalog[0].launch.packageRelativePath,
+);
+const whatsappEntrypointPath = path.resolve(
+  whatsappPackagePath,
+  testCatalog[0].launch.entrypointRelativePath,
+);
+const prebuiltWhatsappEntrypointPath = path.resolve(
+  prebuiltWhatsappPackagePath,
+  testCatalog[0].launch.entrypointRelativePath,
+);
+const pathEnvKey =
+  Object.keys(process.env).find((key) => key.toLowerCase() === "path") ??
+  "PATH";
+
 describe("BundledGenericAdapterRuntimeManager", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -91,7 +113,7 @@ describe("BundledGenericAdapterRuntimeManager", () => {
 
     const manager = new BundledGenericAdapterRuntimeManager({
       catalog: testCatalog,
-      workspaceRootPath: "/workspace/platform",
+      workspaceRootPath,
       fileAccess,
       packageFileRead,
       spawnProcess,
@@ -102,20 +124,22 @@ describe("BundledGenericAdapterRuntimeManager", () => {
 
     expect(fileAccess).toHaveBeenCalledTimes(2);
     expect(packageFileRead).toHaveBeenCalledWith(
-      "/workspace/platform/integrations/chatops/baileys-whatsapp/package.json",
+      path.resolve(whatsappPackagePath, "package.json"),
       "utf8",
     );
     expect(spawnProcess).toHaveBeenNthCalledWith(
       1,
-      process.platform === "win32" ? "cmd.exe" : "/bin/sh",
+      process.platform === "win32"
+        ? (process.env.ComSpec ?? "cmd.exe")
+        : "/bin/sh",
       process.platform === "win32"
         ? ["/d", "/s", "/c", "tsc -p tsconfig.json"]
         : ["-lc", "tsc -p tsconfig.json"],
       expect.objectContaining({
-        cwd: "/workspace/platform/integrations/chatops/baileys-whatsapp",
+        cwd: whatsappPackagePath,
         env: expect.objectContaining({
-          PATH: expect.stringContaining(
-            "/workspace/platform/integrations/chatops/baileys-whatsapp/node_modules/.bin",
+          [pathEnvKey]: expect.stringContaining(
+            path.resolve(whatsappPackagePath, "node_modules", ".bin"),
           ),
         }),
       }),
@@ -123,12 +147,9 @@ describe("BundledGenericAdapterRuntimeManager", () => {
     expect(spawnProcess).toHaveBeenNthCalledWith(
       2,
       process.execPath,
-      [
-        "--enable-source-maps",
-        "/workspace/platform/integrations/chatops/baileys-whatsapp/dist/bot.js",
-      ],
+      ["--enable-source-maps", whatsappEntrypointPath],
       expect.objectContaining({
-        cwd: "/workspace/platform/integrations/chatops/baileys-whatsapp",
+        cwd: whatsappPackagePath,
       }),
     );
     expect(summary.status).toBe("running");
@@ -182,7 +203,7 @@ describe("BundledGenericAdapterRuntimeManager", () => {
 
     const manager = new BundledGenericAdapterRuntimeManager({
       catalog: testCatalogWithConnectionPage,
-      workspaceRootPath: "/workspace/platform",
+      workspaceRootPath,
       fileAccess,
       packageFileRead,
       spawnProcess,
@@ -235,7 +256,7 @@ describe("BundledGenericAdapterRuntimeManager", () => {
 
     const manager = new BundledGenericAdapterRuntimeManager({
       catalog: testCatalogWithConnectionPage,
-      workspaceRootPath: "/workspace/platform",
+      workspaceRootPath,
       fileAccess,
       packageFileRead,
       spawnProcess,
@@ -296,7 +317,7 @@ describe("BundledGenericAdapterRuntimeManager", () => {
 
       const manager = new BundledGenericAdapterRuntimeManager({
         catalog: testCatalogWithConnectionPage,
-        workspaceRootPath: "/workspace/platform",
+        workspaceRootPath,
         fileAccess,
         packageFileRead,
         spawnProcess,
@@ -335,7 +356,7 @@ describe("BundledGenericAdapterRuntimeManager", () => {
 
       const manager = new BundledGenericAdapterRuntimeManager({
         catalog: testCatalog,
-        workspaceRootPath: "/prebuilt/adapters",
+        workspaceRootPath: prebuiltAdaptersRootPath,
         prebuiltMode: true,
         fileAccess,
         packageFileRead,
@@ -346,19 +367,14 @@ describe("BundledGenericAdapterRuntimeManager", () => {
       const summary = await manager.startAdapter("whatsapp");
 
       expect(fileAccess).toHaveBeenCalledTimes(1);
-      expect(fileAccess).toHaveBeenCalledWith(
-        "/prebuilt/adapters/integrations/chatops/baileys-whatsapp/dist/bot.js",
-      );
+      expect(fileAccess).toHaveBeenCalledWith(prebuiltWhatsappEntrypointPath);
       expect(packageFileRead).not.toHaveBeenCalled();
       expect(spawnProcess).toHaveBeenCalledTimes(1);
       expect(spawnProcess).toHaveBeenCalledWith(
         process.execPath,
-        [
-          "--enable-source-maps",
-          "/prebuilt/adapters/integrations/chatops/baileys-whatsapp/dist/bot.js",
-        ],
+        ["--enable-source-maps", prebuiltWhatsappEntrypointPath],
         expect.objectContaining({
-          cwd: "/prebuilt/adapters/integrations/chatops/baileys-whatsapp",
+          cwd: prebuiltWhatsappPackagePath,
         }),
       );
       expect(summary.status).toBe("running");
@@ -372,7 +388,7 @@ describe("BundledGenericAdapterRuntimeManager", () => {
 
       const manager = new BundledGenericAdapterRuntimeManager({
         catalog: testCatalog,
-        workspaceRootPath: "/prebuilt/adapters",
+        workspaceRootPath: prebuiltAdaptersRootPath,
         prebuiltMode: true,
         fileAccess,
         packageFileRead,
@@ -388,7 +404,7 @@ describe("BundledGenericAdapterRuntimeManager", () => {
         expect(error).toBeInstanceOf(ApiError);
         expect((error as ApiError).statusCode).toBe(409);
         expect((error as ApiError).message).toContain(
-          "/prebuilt/adapters/integrations/chatops/baileys-whatsapp/dist/bot.js",
+          prebuiltWhatsappEntrypointPath,
         );
         expect((error as ApiError).message).toContain(
           "built during image creation",
