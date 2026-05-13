@@ -1517,6 +1517,10 @@ export function mapProviderError(
   // Map to error code using provider-specific mapper
   let errorCode = mapError(statusCode, parsedError);
 
+  if (isStreamTerminatedError(error)) {
+    errorCode = ChatErrorCode.NetworkError;
+  }
+
   // An Archestra-normalized `internal_code` emitted by the adapter's
   // extractInternalCode takes precedence over the per-provider mapper. This
   // is how cross-provider categories (context_length_exceeded, ...) are
@@ -1537,15 +1541,17 @@ export function mapProviderError(
     (error instanceof Error ? error.name : undefined);
   const rawErrorJson = stringifyRawError(error);
 
-  captureRawProviderErrorInSentry({
-    provider,
-    statusCode,
-    parsedError,
-    errorCode,
-    errorMessage,
-    errorType,
-    rawErrorJson,
-  });
+  if (!isStreamTerminatedError(error)) {
+    captureRawProviderErrorInSentry({
+      provider,
+      statusCode,
+      parsedError,
+      errorCode,
+      errorMessage,
+      errorType,
+      rawErrorJson,
+    });
+  }
 
   logger.info(
     {
@@ -1563,7 +1569,9 @@ export function mapProviderError(
     errorCode,
     provider,
     statusCode,
-    errorMessage,
+    isStreamTerminatedError(error)
+      ? "Upstream provider closed the connection unexpectedly"
+      : errorMessage,
     errorType,
     {
       url: APICallError.isInstance(error)
@@ -1576,6 +1584,10 @@ export function mapProviderError(
         : undefined,
     },
   );
+}
+
+function isStreamTerminatedError(error: unknown): boolean {
+  return error instanceof Error && error.message === "terminated";
 }
 
 /**
